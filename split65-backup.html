@@ -1,0 +1,1086 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EPOMAKER Split65 Configurator &amp; Backup</title>
+  <style>
+    :root {
+      --bg: #0e1015;
+      --surface: #161922;
+      --surface-2: #1d212d;
+      --border: #2a3040;
+      --text: #e8ecf4;
+      --muted: #8e98ab;
+      --accent: #4f8cff;
+      --accent-hover: #3a77ea;
+      --accent-soft: rgba(79, 140, 255, 0.16);
+      --ok: #3ddc97;
+      --warn: #f5b942;
+      --err: #ff6b6b;
+      --key-bg: #222736;
+      --key-top: #2a3042;
+      --key-border: #3a4259;
+      --key-selected: #4f8cff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Header */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-right: auto;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    .badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .badge.connected {
+      color: var(--ok);
+      border-color: rgba(61, 220, 151, 0.35);
+      background: rgba(61, 220, 151, 0.08);
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    button, .file-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 7px 13px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    button:hover:not(:disabled), .file-btn:hover {
+      background: #272d3d;
+      border-color: #3d465e;
+    }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    button.primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+    button.danger {
+      color: var(--err);
+      border-color: rgba(255, 107, 107, 0.35);
+    }
+    button.danger:hover:not(:disabled) {
+      background: rgba(255, 107, 107, 0.12);
+    }
+    button:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+    input[type="file"] { display: none; }
+    label.check {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    /* Main layout */
+    main {
+      max-width: 1120px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 18px 20px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .layers {
+      display: flex;
+      gap: 6px;
+      background: var(--surface);
+      padding: 4px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+    }
+    .layer-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .layer-btn.active {
+      background: var(--accent);
+      color: #fff;
+    }
+    .layer-btn:hover:not(.active):not(:disabled) {
+      background: var(--surface-2);
+      color: var(--text);
+    }
+
+    /* Visual Keyboard */
+    .kb-shell {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px;
+      overflow-x: auto;
+    }
+    .kb-stage {
+      position: relative;
+      margin: 0 auto;
+    }
+    .key {
+      position: absolute;
+      background: var(--key-bg);
+      border: 1px solid var(--key-border);
+      border-radius: 7px;
+      padding: 3px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      user-select: none;
+      transition: transform 0.06s, border-color 0.12s, box-shadow 0.12s, background 0.12s;
+      box-shadow: 0 3px 0 #13161f;
+    }
+    .key:hover {
+      border-color: #6b7aa1;
+      background: var(--key-top);
+    }
+    .key.selected {
+      border-color: var(--key-selected);
+      background: var(--accent-soft);
+      box-shadow: 0 0 0 2px rgba(79, 140, 255, 0.45), 0 3px 0 #13161f;
+    }
+    .key .label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text);
+      line-height: 1.15;
+      word-break: break-word;
+      max-width: 100%;
+    }
+    .key .sublabel {
+      font-size: 9px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .key.trns .label { color: var(--muted); }
+    .key.special .label { color: #8ab4ff; }
+
+    /* Selected key inspector + Picker */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .inspector {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      background: #13161e;
+    }
+    .inspector .sel-info {
+      font-size: 13px;
+      color: var(--muted);
+      margin-right: auto;
+    }
+    .inspector .sel-info strong {
+      color: var(--text);
+    }
+    .custom-input {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .custom-input input, .search-input {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+      outline: none;
+    }
+    .custom-input input:focus, .search-input:focus {
+      border-color: var(--accent);
+    }
+
+    .picker-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .cat-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      padding: 5px 11px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .cat-btn.active {
+      background: var(--accent-soft);
+      border-color: rgba(79, 140, 255, 0.4);
+      color: #a8c7ff;
+    }
+    .search-input {
+      margin-left: auto;
+      width: 190px;
+    }
+
+    .picker-grid {
+      padding: 14px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(86px, 1fr));
+      gap: 7px;
+      max-height: 260px;
+      overflow-y: auto;
+    }
+    .pick-key {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 6px;
+      text-align: center;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text);
+      transition: background 0.1s, border-color 0.1s;
+    }
+    .pick-key:hover {
+      background: #283044;
+      border-color: var(--accent);
+    }
+    .pick-key span {
+      display: block;
+      font-size: 10px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    progress {
+      width: 100%;
+      height: 6px;
+      accent-color: var(--accent);
+      display: none;
+    }
+
+    /* Log */
+    details.log-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 14px;
+    }
+    details.log-wrap summary {
+      cursor: pointer;
+      font-size: 12px;
+      color: var(--muted);
+      user-select: none;
+    }
+    .log {
+      margin-top: 8px;
+      background: #0a0c10;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px;
+      height: 140px;
+      overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      white-space: pre-wrap;
+    }
+    .log .ok { color: var(--ok); }
+    .log .warn { color: var(--warn); }
+    .log .err { color: var(--err); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>EPOMAKER Split65 Configurator</h1>
+      <span id="statusBadge" class="badge">Not connected</span>
+    </div>
+    <div class="controls">
+      <label class="check">
+        <input type="checkbox" id="anyViaCheck" />
+        Any VIA device
+      </label>
+      <button id="connectBtn" class="primary">Connect</button>
+      <button id="disconnectBtn" disabled>Disconnect</button>
+      <button id="backupBtn" disabled>Backup JSON</button>
+      <label class="file-btn" id="restoreLabel" style="opacity:0.42; pointer-events:none;">
+        Restore JSON
+        <input type="file" id="restoreInput" accept=".json,application/json" disabled />
+      </label>
+    </div>
+  </header>
+
+  <main>
+    <progress id="progress" value="0" max="100"></progress>
+
+    <div class="toolbar">
+      <div class="layers" id="layerTabs">
+        <button class="layer-btn active" data-layer="0">Layer 0 (Base)</button>
+        <button class="layer-btn" data-layer="1">Layer 1 (Fn)</button>
+        <button class="layer-btn" data-layer="2">Layer 2 (Mac)</button>
+        <button class="layer-btn" data-layer="3">Layer 3 (Mac Fn)</button>
+      </div>
+      <div class="controls">
+        <button id="reloadBtn" disabled>Reload from Keyboard</button>
+        <button id="resetBtn" class="danger" disabled>Reset Defaults</button>
+      </div>
+    </div>
+
+    <div class="kb-shell">
+      <div id="kbStage" class="kb-stage"></div>
+    </div>
+
+    <div class="panel">
+      <div class="inspector">
+        <div class="sel-info" id="selInfo">Click a key on the keyboard above to inspect or remap it.</div>
+        <div class="custom-input">
+          <input type="text" id="customHex" placeholder="Hex e.g. 0x0004" size="14" disabled />
+          <button id="applyHexBtn" disabled>Set Raw</button>
+        </div>
+      </div>
+
+      <div class="picker-head" id="catTabs">
+        <button class="cat-btn active" data-cat="basic">Basic</button>
+        <button class="cat-btn" data-cat="nav">Nav &amp; Fn</button>
+        <button class="cat-btn" data-cat="media">Media</button>
+        <button class="cat-btn" data-cat="layers">Layers</button>
+        <button class="cat-btn" data-cat="rgb">Lighting</button>
+        <button class="cat-btn" data-cat="split65">Split65 / Wireless</button>
+        <button class="cat-btn" data-cat="macros">Macros</button>
+        <button class="cat-btn" data-cat="special">Special</button>
+        <input type="search" id="searchInput" class="search-input" placeholder="Search keycodes..." />
+      </div>
+
+      <div class="picker-grid" id="pickerGrid"></div>
+    </div>
+
+    <details class="log-wrap" open>
+      <summary>Activity Log</summary>
+      <div id="log" class="log"></div>
+    </details>
+  </main>
+
+  <script>
+    // =========================================================================
+    // EPOMAKER Split65 Hardware & VIA Protocol Constants
+    // =========================================================================
+    const SPLIT65_VID = 0x342D;
+    const SPLIT65_PID = 0xE4C6;
+    const VIA_USAGE_PAGE = 0xFF60;
+    const VIA_USAGE = 0x61;
+    const RAW_EPSIZE = 32;
+    const CHUNK_SIZE = 28;
+    const MATRIX_ROWS = 12;
+    const MATRIX_COLS = 9;
+    const ENCODER_COUNT = 1;
+
+    const CMD = {
+      GET_PROTOCOL_VERSION: 0x01,
+      KEYMAP_GET_KEYCODE: 0x04,
+      KEYMAP_SET_KEYCODE: 0x05,
+      KEYMAP_RESET: 0x06,
+      MACRO_GET_COUNT: 0x0C,
+      MACRO_GET_BUFFER_SIZE: 0x0D,
+      MACRO_GET_BUFFER: 0x0E,
+      MACRO_SET_BUFFER: 0x0F,
+      KEYMAP_GET_LAYER_COUNT: 0x11,
+      KEYMAP_GET_BUFFER: 0x12,
+      KEYMAP_SET_BUFFER: 0x13,
+      ENCODER_GET: 0x14,
+      ENCODER_SET: 0x15,
+      UNHANDLED: 0xFF,
+    };
+
+    // Exact physical layout from keyboards/leo/epomaker_split65/keyboard.json
+    const LAYOUT = [
+      { m:[1,0], x:0, y:0 }, { m:[1,1], x:1, y:0 }, { m:[1,2], x:2, y:0 }, { m:[1,3], x:3, y:0 },
+      { m:[1,4], x:4, y:0 }, { m:[1,5], x:5, y:0 }, { m:[1,6], x:6, y:0 },
+      { m:[7,0], x:7, y:0 }, { m:[7,1], x:8, y:0 }, { m:[7,2], x:9, y:0 }, { m:[7,3], x:10, y:0 },
+      { m:[7,4], x:11, y:0 }, { m:[7,5], x:12, y:0 }, { m:[7,7], x:13, y:0, w:2 }, { m:[7,8], x:15.25, y:0 },
+
+      { m:[2,0], x:0, y:1, w:1.5 }, { m:[2,1], x:1.5, y:1 }, { m:[2,2], x:2.5, y:1 }, { m:[2,3], x:3.5, y:1 },
+      { m:[2,4], x:4.5, y:1 }, { m:[2,5], x:5.5, y:1 },
+      { m:[8,0], x:6.5, y:1 }, { m:[8,1], x:7.5, y:1 }, { m:[8,2], x:8.5, y:1 }, { m:[8,3], x:9.5, y:1 },
+      { m:[8,4], x:10.5, y:1 }, { m:[8,5], x:11.5, y:1 }, { m:[8,6], x:12.5, y:1 }, { m:[8,7], x:13.5, y:1, w:1.5 }, { m:[8,8], x:15.25, y:1 },
+
+      { m:[3,0], x:0, y:2, w:1.75 }, { m:[3,1], x:1.75, y:2 }, { m:[3,2], x:2.75, y:2 }, { m:[3,3], x:3.75, y:2 },
+      { m:[3,4], x:4.75, y:2 }, { m:[3,5], x:5.75, y:2 },
+      { m:[9,0], x:6.75, y:2 }, { m:[9,1], x:7.75, y:2 }, { m:[9,2], x:8.75, y:2 }, { m:[9,3], x:9.75, y:2 },
+      { m:[9,4], x:10.75, y:2 }, { m:[9,5], x:11.75, y:2 }, { m:[9,7], x:12.75, y:2, w:2.25 }, { m:[9,8], x:15.25, y:2 },
+
+      { m:[4,0], x:0, y:3, w:2.25 }, { m:[4,1], x:2.25, y:3 }, { m:[4,2], x:3.25, y:3 }, { m:[4,3], x:4.25, y:3 },
+      { m:[4,4], x:5.25, y:3 }, { m:[4,5], x:6.25, y:3 },
+      { m:[10,0], x:7.25, y:3 }, { m:[10,1], x:8.25, y:3 }, { m:[10,2], x:9.25, y:3 }, { m:[10,3], x:10.25, y:3 },
+      { m:[10,4], x:11.25, y:3 }, { m:[10,6], x:12.25, y:3, w:1.75 }, { m:[10,7], x:14, y:3 }, { m:[10,8], x:15.25, y:3 },
+
+      { m:[5,0], x:0, y:4, w:1.25 }, { m:[5,1], x:1.25, y:4, w:1.25 }, { m:[5,2], x:2.5, y:4, w:1.25 }, { m:[5,5], x:3.75, y:4, w:3 },
+      { m:[11,1], x:6.75, y:4, w:3 }, { m:[11,3], x:9.75, y:4 }, { m:[11,4], x:10.75, y:4 },
+      { m:[11,5], x:11.75, y:4 }, { m:[11,6], x:12.75, y:4 }, { m:[11,7], x:13.75, y:4, w:1.25 }, { m:[11,8], x:15.25, y:4 },
+    ];
+
+    // =========================================================================
+    // Keycode Catalog (QMK 0.22+ / VIA Protocol 0x000C)
+    // =========================================================================
+    const KEYCODES = {
+      basic: [
+        [0x0004, "A", "KC_A"], [0x0005, "B", "KC_B"], [0x0006, "C", "KC_C"], [0x0007, "D", "KC_D"],
+        [0x0008, "E", "KC_E"], [0x0009, "F", "KC_F"], [0x000A, "G", "KC_G"], [0x000B, "H", "KC_H"],
+        [0x000C, "I", "KC_I"], [0x000D, "J", "KC_J"], [0x000E, "K", "KC_K"], [0x000F, "L", "KC_L"],
+        [0x0010, "M", "KC_M"], [0x0011, "N", "KC_N"], [0x0012, "O", "KC_O"], [0x0013, "P", "KC_P"],
+        [0x0014, "Q", "KC_Q"], [0x0015, "R", "KC_R"], [0x0016, "S", "KC_S"], [0x0017, "T", "KC_T"],
+        [0x0018, "U", "KC_U"], [0x0019, "V", "KC_V"], [0x001A, "W", "KC_W"], [0x001B, "X", "KC_X"],
+        [0x001C, "Y", "KC_Y"], [0x001D, "Z", "KC_Z"],
+        [0x001E, "1 !", "KC_1"], [0x001F, "2 @", "KC_2"], [0x0020, "3 #", "KC_3"], [0x0021, "4 $", "KC_4"],
+        [0x0022, "5 %", "KC_5"], [0x0023, "6 ^", "KC_6"], [0x0024, "7 &", "KC_7"], [0x0025, "8 *", "KC_8"],
+        [0x0026, "9 (", "KC_9"], [0x0027, "0 )", "KC_0"],
+        [0x0028, "Enter", "KC_ENT"], [0x0029, "Esc", "KC_ESC"], [0x002A, "Bksp", "KC_BSPC"],
+        [0x002B, "Tab", "KC_TAB"], [0x002C, "Space", "KC_SPC"],
+        [0x002D, "- _", "KC_MINS"], [0x002E, "= +", "KC_EQL"], [0x002F, "[ {", "KC_LBRC"],
+        [0x0030, "] }", "KC_RBRC"], [0x0031, "\\ |", "KC_BSLS"], [0x0033, "; :", "KC_SCLN"],
+        [0x0034, "' \"", "KC_QUOT"], [0x0035, "` ~", "KC_GRV"], [0x0036, ", <", "KC_COMM"],
+        [0x0037, ". >", "KC_DOT"], [0x0038, "/ ?", "KC_SLSH"], [0x0039, "Caps", "KC_CAPS"],
+        [0x00E0, "LCtrl", "KC_LCTL"], [0x00E1, "LShift", "KC_LSFT"], [0x00E2, "LAlt", "KC_LALT"], [0x00E3, "LGUI", "KC_LGUI"],
+        [0x00E4, "RCtrl", "KC_RCTL"], [0x00E5, "RShift", "KC_RSFT"], [0x00E6, "RAlt", "KC_RALT"], [0x00E7, "RGUI", "KC_RGUI"],
+      ],
+      nav: [
+        [0x003A, "F1", "KC_F1"], [0x003B, "F2", "KC_F2"], [0x003C, "F3", "KC_F3"], [0x003D, "F4", "KC_F4"],
+        [0x003E, "F5", "KC_F5"], [0x003F, "F6", "KC_F6"], [0x0040, "F7", "KC_F7"], [0x0041, "F8", "KC_F8"],
+        [0x0042, "F9", "KC_F9"], [0x0043, "F10", "KC_F10"], [0x0044, "F11", "KC_F11"], [0x0045, "F12", "KC_F12"],
+        [0x0046, "PrtSc", "KC_PSCR"], [0x0047, "ScrLk", "KC_SCRL"], [0x0048, "Pause", "KC_PAUS"],
+        [0x0049, "Ins", "KC_INS"], [0x004A, "Home", "KC_HOME"], [0x004B, "PgUp", "KC_PGUP"],
+        [0x004C, "Del", "KC_DEL"], [0x004D, "End", "KC_END"], [0x004E, "PgDn", "KC_PGDN"],
+        [0x004F, "Right", "KC_RGHT"], [0x0050, "Left", "KC_LEFT"], [0x0051, "Down", "KC_DOWN"], [0x0052, "Up", "KC_UP"],
+        [0x0065, "Menu", "KC_APP"],
+      ],
+      media: [
+        [0x00A8, "Mute", "KC_MUTE"], [0x00A9, "Vol+", "KC_VOLU"], [0x00AA, "Vol-", "KC_VOLD"],
+        [0x00AB, "Next", "KC_MNXT"], [0x00AC, "Prev", "KC_MPRV"], [0x00AD, "Stop", "KC_MSTP"],
+        [0x00AE, "Play", "KC_MPLY"], [0x00BD, "Bri+", "KC_BRIU"], [0x00BE, "Bri-", "KC_BRID"],
+        [0x00B1, "Mail", "KC_MAIL"], [0x00B2, "Calc", "KC_CALC"], [0x00B3, "MyPC", "KC_MYCM"],
+        [0x00B4, "Search", "KC_WSCH"], [0x00B5, "WHome", "KC_WHOM"], [0x00B6, "WBack", "KC_WBAK"], [0x00B7, "WFwd", "KC_WFWD"],
+      ],
+      layers: [
+        [0x5220, "MO(0)", "MO(0)"], [0x5221, "MO(1)", "MO(1)"], [0x5222, "MO(2)", "MO(2)"], [0x5223, "MO(3)", "MO(3)"],
+        [0x5260, "TG(0)", "TG(0)"], [0x5261, "TG(1)", "TG(1)"], [0x5262, "TG(2)", "TG(2)"], [0x5263, "TG(3)", "TG(3)"],
+        [0x5200, "TO(0)", "TO(0)"], [0x5201, "TO(1)", "TO(1)"], [0x5202, "TO(2)", "TO(2)"], [0x5203, "TO(3)", "TO(3)"],
+        [0x5240, "DF(0)", "DF(0)"], [0x5241, "DF(1)", "DF(1)"], [0x5242, "DF(2)", "DF(2)"], [0x5243, "DF(3)", "DF(3)"],
+        [0x5280, "TT(0)", "TT(0)"], [0x5281, "TT(1)", "TT(1)"], [0x5282, "TT(2)", "TT(2)"], [0x5283, "TT(3)", "TT(3)"],
+      ],
+      rgb: [
+        [0x7820, "RGB Tog", "RM_TOGG"], [0x7821, "RGB Next", "RM_NEXT"], [0x7822, "RGB Prev", "RM_PREV"],
+        [0x7823, "Hue+", "RM_HUEU"], [0x7824, "Hue-", "RM_HUED"],
+        [0x7825, "Sat+", "RM_SATU"], [0x7826, "Sat-", "RM_SATD"],
+        [0x7827, "Val+", "RM_VALU"], [0x7828, "Val-", "RM_VALD"],
+        [0x7829, "Spd+", "RM_SPDU"], [0x782A, "Spd-", "RM_SPDD"],
+      ],
+      split65: [
+        [0x7E00, "BT 1", "KC_BT1"], [0x7E01, "BT 2", "KC_BT2"], [0x7E02, "BT 3", "KC_BT3"],
+        [0x7E03, "2.4G", "KC_2G4"], [0x7E04, "RL Mod", "RL_MOD"], [0x7E05, "HS Bat", "HS_BATQ"],
+        [0x7E06, "Flip", "KC_FILP"], [0x7E07, "Bat Q", "KC_BATQ"],
+        [0x7E08, "MOR 1", "MOR_1"], [0x7E09, "MOR 2", "MOR_2"], [0x7E0A, "MOR 3", "MOR_3"],
+        [0x7E0B, "MOR 4", "MOR_4"], [0x7E0C, "MOR 5", "MOR_5"],
+      ],
+      macros: Array.from({ length: 16 }, (_, i) => [0x7700 + i, `M${i}`, `QK_MACRO_${i}`]),
+      special: [
+        [0x0000, "None", "KC_NO"],
+        [0x0001, "▽", "KC_TRNS"],
+        [0x7C00, "Boot", "QK_BOOT"],
+        [0x7C02, "EE Clr", "EE_CLR"],
+        [0x7012, "GUI Lock", "GU_TOGG"],
+        [0x7014, "NKRO", "NK_TOGG"],
+      ],
+    };
+
+    const CODE_LOOKUP = new Map();
+    for (const list of Object.values(KEYCODES)) {
+      for (const [code, label, qmk] of list) {
+        CODE_LOOKUP.set(code, { label, qmk });
+      }
+    }
+
+    function formatKeycode(code) {
+      if (CODE_LOOKUP.has(code)) return CODE_LOOKUP.get(code);
+      if (code === 0x0001) return { label: "▽", qmk: "KC_TRNS" };
+      if (code === 0x0000) return { label: "", qmk: "KC_NO" };
+      const hex = `0x${code.toString(16).toUpperCase().padStart(4, "0")}`;
+      return { label: hex, qmk: hex };
+    }
+
+    // =========================================================================
+    // State
+    // =========================================================================
+    const $ = (id) => document.getElementById(id);
+    let device = null;
+    let deviceInfo = null;
+    let pendingResolve = null;
+    let activeLayer = 0;
+    let activeCategory = "basic";
+    let selectedKey = null; // { row, col, idx }
+    // 4 layers of 12*9 keycodes
+    let keymap = Array.from({ length: 4 }, () => new Array(MATRIX_ROWS * MATRIX_COLS).fill(0));
+
+    function log(msg, cls = "") {
+      const el = $("log");
+      const line = document.createElement("div");
+      if (cls) line.className = cls;
+      line.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+      el.appendChild(line);
+      el.scrollTop = el.scrollHeight;
+    }
+
+    function setProgress(pct) {
+      const p = $("progress");
+      if (pct === null) {
+        p.style.display = "none";
+        return;
+      }
+      p.style.display = "block";
+      p.value = Math.max(0, Math.min(100, pct));
+    }
+
+    function setConnectedUI(connected) {
+      $("connectBtn").disabled = connected;
+      $("disconnectBtn").disabled = !connected;
+      $("backupBtn").disabled = !connected;
+      $("reloadBtn").disabled = !connected;
+      $("resetBtn").disabled = !connected;
+      $("restoreInput").disabled = !connected;
+      $("restoreLabel").style.opacity = connected ? "1" : "0.42";
+      $("restoreLabel").style.pointerEvents = connected ? "auto" : "none";
+      const badge = $("statusBadge");
+      badge.classList.toggle("connected", connected);
+      badge.textContent = connected ? `${deviceInfo.productName} (Connected)` : "Not connected";
+      updateInspector();
+    }
+
+    // =========================================================================
+    // WebHID VIA Transport
+    // =========================================================================
+    function onInputReport(event) {
+      if (!pendingResolve) return;
+      const resolve = pendingResolve;
+      pendingResolve = null;
+      resolve(new Uint8Array(event.data.buffer, event.data.byteOffset, event.data.byteLength));
+    }
+
+    async function sendCommand(bytes, timeoutMs = 2000) {
+      if (!device || !device.opened) throw new Error("Keyboard is not connected.");
+      const packet = new Uint8Array(RAW_EPSIZE);
+      packet.set(bytes.slice(0, RAW_EPSIZE));
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          if (pendingResolve) {
+            pendingResolve = null;
+            reject(new Error(`HID timeout on command 0x${bytes[0].toString(16)}`));
+          }
+        }, timeoutMs);
+        pendingResolve = (resp) => {
+          clearTimeout(timer);
+          resolve(resp);
+        };
+        device.sendReport(0, packet).catch((err) => {
+          clearTimeout(timer);
+          pendingResolve = null;
+          reject(err);
+        });
+      });
+    }
+
+    async function readBuffer(cmdId, totalBytes, onStep) {
+      const out = new Uint8Array(totalBytes);
+      for (let offset = 0; offset < totalBytes; offset += CHUNK_SIZE) {
+        const size = Math.min(CHUNK_SIZE, totalBytes - offset);
+        const resp = await sendCommand([cmdId, (offset >> 8) & 0xFF, offset & 0xFF, size]);
+        if (resp[0] === CMD.UNHANDLED) throw new Error(`Command 0x${cmdId.toString(16)} unhandled`);
+        out.set(resp.slice(4, 4 + size), offset);
+        if (onStep) onStep(offset + size, totalBytes);
+      }
+      return out;
+    }
+
+    async function writeBuffer(cmdId, data, onStep) {
+      const totalBytes = data.length;
+      for (let offset = 0; offset < totalBytes; offset += CHUNK_SIZE) {
+        const size = Math.min(CHUNK_SIZE, totalBytes - offset);
+        const req = new Uint8Array(4 + size);
+        req[0] = cmdId;
+        req[1] = (offset >> 8) & 0xFF;
+        req[2] = offset & 0xFF;
+        req[3] = size;
+        req.set(data.slice(offset, offset + size), 4);
+        const resp = await sendCommand(req);
+        if (resp[0] === CMD.UNHANDLED) throw new Error(`Command 0x${cmdId.toString(16)} unhandled`);
+        if (onStep) onStep(offset + size, totalBytes);
+      }
+    }
+
+    function bytesToHex(u8) {
+      return Array.from(u8, (b) => b.toString(16).padStart(2, "0")).join("");
+    }
+    function hexToBytes(hex) {
+      const out = new Uint8Array(hex.length / 2);
+      for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+      return out;
+    }
+    function bytesToKeycodes(u8) {
+      const out = [];
+      for (let i = 0; i < u8.length; i += 2) out.push((u8[i] << 8) | u8[i + 1]);
+      return out;
+    }
+    function keycodesToBytes(codes) {
+      const out = new Uint8Array(codes.length * 2);
+      for (let i = 0; i < codes.length; i++) {
+        out[i * 2] = (codes[i] >> 8) & 0xFF;
+        out[i * 2 + 1] = codes[i] & 0xFF;
+      }
+      return out;
+    }
+
+    // =========================================================================
+    // Keyboard Operations
+    // =========================================================================
+    async function loadKeymapFromDevice() {
+      if (!deviceInfo) return;
+      setProgress(0);
+      const totalBytes = deviceInfo.layerCount * MATRIX_ROWS * MATRIX_COLS * 2;
+      const raw = await readBuffer(CMD.KEYMAP_GET_BUFFER, totalBytes, (d, t) => setProgress((d / t) * 100));
+      const all = bytesToKeycodes(raw);
+      const perLayer = MATRIX_ROWS * MATRIX_COLS;
+      keymap = [];
+      for (let l = 0; l < deviceInfo.layerCount; l++) {
+        keymap.push(all.slice(l * perLayer, (l + 1) * perLayer));
+      }
+      renderKeyboard();
+      updateInspector();
+      setProgress(null);
+      log(`Loaded ${deviceInfo.layerCount} layers from keyboard.`, "ok");
+    }
+
+    async function setKeycode(layer, row, col, code) {
+      if (!device || !device.opened) {
+        log("Connect your keyboard first to write keycodes.", "warn");
+        return;
+      }
+      try {
+        await sendCommand([CMD.KEYMAP_SET_KEYCODE, layer, row, col, (code >> 8) & 0xFF, code & 0xFF]);
+        keymap[layer][row * MATRIX_COLS + col] = code;
+        renderKeyboard();
+        updateInspector();
+        const info = formatKeycode(code);
+        log(`Layer ${layer} [${row},${col}] -> ${info.qmk} (0x${code.toString(16).toUpperCase().padStart(4, "0")})`, "ok");
+      } catch (err) {
+        log(`Failed to set keycode: ${err.message}`, "err");
+      }
+    }
+
+    async function connect() {
+      if (!("hid" in navigator)) {
+        log("WebHID is not supported in this browser. Open in Chrome, Edge, or Brave.", "err");
+        return;
+      }
+      const filters = $("anyViaCheck").checked
+        ? [{ usagePage: VIA_USAGE_PAGE, usage: VIA_USAGE }]
+        : [{ vendorId: SPLIT65_VID, productId: SPLIT65_PID, usagePage: VIA_USAGE_PAGE, usage: VIA_USAGE }];
+
+      try {
+        const devices = await navigator.hid.requestDevice({ filters });
+        if (!devices.length) return;
+        device = devices[0];
+        if (!device.opened) await device.open();
+        device.addEventListener("inputreport", onInputReport);
+
+        const protoResp = await sendCommand([CMD.GET_PROTOCOL_VERSION]);
+        const protocolVersion = (protoResp[1] << 8) | protoResp[2];
+        const layerCount = (await sendCommand([CMD.KEYMAP_GET_LAYER_COUNT]))[1];
+        const macroCount = (await sendCommand([CMD.MACRO_GET_COUNT]))[1];
+        const macroSizeResp = await sendCommand([CMD.MACRO_GET_BUFFER_SIZE]);
+        const macroBufferSize = (macroSizeResp[1] << 8) | macroSizeResp[2];
+
+        deviceInfo = {
+          productName: device.productName || "EPOMAKER Split65",
+          vendorId: device.vendorId,
+          productId: device.productId,
+          protocolVersion,
+          layerCount,
+          macroCount,
+          macroBufferSize,
+        };
+
+        setConnectedUI(true);
+        log(`Connected to ${deviceInfo.productName} (VIA 0x${protocolVersion.toString(16).padStart(4, "0")})`, "ok");
+        await loadKeymapFromDevice();
+      } catch (err) {
+        log(`Connection failed: ${err.message}`, "err");
+        await disconnect();
+      }
+    }
+
+    async function disconnect() {
+      if (device) {
+        try {
+          device.removeEventListener("inputreport", onInputReport);
+          if (device.opened) await device.close();
+        } catch (_) {}
+      }
+      device = null;
+      deviceInfo = null;
+      pendingResolve = null;
+      setConnectedUI(false);
+      setProgress(null);
+    }
+
+    async function backupJSON() {
+      if (!deviceInfo) return;
+      try {
+        setProgress(0);
+        await loadKeymapFromDevice();
+
+        let macroHex = "";
+        if (deviceInfo.macroBufferSize > 0) {
+          log(`Reading ${deviceInfo.macroBufferSize} bytes of macros...`);
+          const macroBytes = await readBuffer(CMD.MACRO_GET_BUFFER, deviceInfo.macroBufferSize, (d, t) => setProgress((d / t) * 80));
+          macroHex = bytesToHex(macroBytes);
+        }
+
+        let encoders = null;
+        const probe = await sendCommand([CMD.ENCODER_GET, 0, 0, 1]);
+        if (probe[0] !== CMD.UNHANDLED) {
+          encoders = [];
+          for (let l = 0; l < deviceInfo.layerCount; l++) {
+            const layerEnc = [];
+            for (let e = 0; e < ENCODER_COUNT; e++) {
+              const cw = await sendCommand([CMD.ENCODER_GET, l, e, 1]);
+              const ccw = await sendCommand([CMD.ENCODER_GET, l, e, 0]);
+              layerEnc.push({ cw: (cw[4] << 8) | cw[5], ccw: (ccw[4] << 8) | ccw[5] });
+            }
+            encoders.push(layerEnc);
+          }
+        }
+
+        const payload = {
+          format: "split65-via-backup-v1",
+          timestamp: new Date().toISOString(),
+          device: {
+            productName: deviceInfo.productName,
+            vendorId: `0x${deviceInfo.vendorId.toString(16).padStart(4, "0")}`,
+            productId: `0x${deviceInfo.productId.toString(16).padStart(4, "0")}`,
+            protocolVersion: deviceInfo.protocolVersion,
+          },
+          matrix: { layers: deviceInfo.layerCount, rows: MATRIX_ROWS, cols: MATRIX_COLS },
+          keymap,
+          macros: { count: deviceInfo.macroCount, bufferSize: deviceInfo.macroBufferSize, dataHex: macroHex },
+          encoders,
+        };
+
+        const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+        const filename = `split65-backup-${stamp}.json`;
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        a.click();
+        URL.revokeObjectURL(url);
+        setProgress(null);
+        log(`Backup saved to ${filename}`, "ok");
+      } catch (err) {
+        setProgress(null);
+        log(`Backup failed: ${err.message}`, "err");
+      }
+    }
+
+    async function restoreJSON(file) {
+      if (!deviceInfo || !file) return;
+      try {
+        const data = JSON.parse(await file.text());
+        if (data.format !== "split65-via-backup-v1" || !Array.isArray(data.keymap)) {
+          throw new Error("Invalid backup file format.");
+        }
+        const perLayer = MATRIX_ROWS * MATRIX_COLS;
+        if (data.keymap.length !== deviceInfo.layerCount || data.keymap.some((l) => l.length !== perLayer)) {
+          throw new Error("Backup dimensions do not match this keyboard.");
+        }
+
+        setProgress(0);
+        const keymapBytes = keycodesToBytes(data.keymap.flat());
+        log(`Writing ${keymapBytes.length} bytes of keymap...`);
+        await writeBuffer(CMD.KEYMAP_SET_BUFFER, keymapBytes, (d, t) => setProgress((d / t) * 55));
+
+        log("Verifying keymap...");
+        const readback = await readBuffer(CMD.KEYMAP_GET_BUFFER, keymapBytes.length, (d, t) => setProgress(55 + (d / t) * 20));
+        for (let i = 0; i < keymapBytes.length; i++) {
+          if (keymapBytes[i] !== readback[i]) throw new Error(`Verify mismatch at byte ${i}`);
+        }
+
+        if (data.macros?.dataHex && deviceInfo.macroBufferSize > 0) {
+          const macroBytes = hexToBytes(data.macros.dataHex).slice(0, deviceInfo.macroBufferSize);
+          log(`Writing ${macroBytes.length} bytes of macros...`);
+          await writeBuffer(CMD.MACRO_SET_BUFFER, macroBytes, (d, t) => setProgress(75 + (d / t) * 20));
+        }
+
+        if (Array.isArray(data.encoders)) {
+          const probe = await sendCommand([CMD.ENCODER_GET, 0, 0, 1]);
+          if (probe[0] !== CMD.UNHANDLED) {
+            for (let l = 0; l < data.encoders.length; l++) {
+              for (let e = 0; e < data.encoders[l].length; e++) {
+                const { cw, ccw } = data.encoders[l][e];
+                await sendCommand([CMD.ENCODER_SET, l, e, 1, (cw >> 8) & 0xFF, cw & 0xFF]);
+                await sendCommand([CMD.ENCODER_SET, l, e, 0, (ccw >> 8) & 0xFF, ccw & 0xFF]);
+              }
+            }
+          }
+        }
+
+        keymap = data.keymap.map((l) => [...l]);
+        renderKeyboard();
+        updateInspector();
+        setProgress(null);
+        log(`Restore complete and verified from ${file.name}!`, "ok");
+      } catch (err) {
+        setProgress(null);
+        log(`Restore failed: ${err.message}`, "err");
+      } finally {
+        $("restoreInput").value = "";
+      }
+    }
+
+    async function resetDefaults() {
+      if (!deviceInfo) return;
+      if (!confirm("Reset all dynamic keymap layers back to firmware defaults?")) return;
+      try {
+        await sendCommand([CMD.KEYMAP_RESET]);
+        log("Dynamic keymap reset to firmware defaults.", "warn");
+        await loadKeymapFromDevice();
+      } catch (err) {
+        log(`Reset failed: ${err.message}`, "err");
+      }
+    }
+
+    // =========================================================================
+    // UI Rendering
+    // =========================================================================
+    function renderKeyboard() {
+      const stage = $("kbStage");
+      stage.innerHTML = "";
+      const U = 56; // px per 1u key
+      const GAP = 5;
+      const SPLIT_GAP = 26; // visual gap between left half (row <= 5) and right half (row >= 7)
+
+      let maxX = 0;
+      let maxY = 0;
+
+      LAYOUT.forEach((k, idx) => {
+        const [row, col] = k.m;
+        const w = k.w || 1;
+        const isRight = row >= 7;
+        const left = k.x * U + (isRight ? SPLIT_GAP : 0);
+        const top = k.y * U;
+        const width = w * U - GAP;
+        const height = U - GAP;
+
+        maxX = Math.max(maxX, left + width);
+        maxY = Math.max(maxY, top + height);
+
+        const code = keymap[activeLayer]?.[row * MATRIX_COLS + col] ?? 0;
+        const info = formatKeycode(code);
+
+        const el = document.createElement("div");
+        el.className = "key";
+        if (code === 0x0001) el.classList.add("trns");
+        if (code >= 0x5200) el.classList.add("special");
+        if (selectedKey && selectedKey.idx === idx) el.classList.add("selected");
+
+        el.style.left = `${left}px`;
+        el.style.top = `${top}px`;
+        el.style.width = `${width}px`;
+        el.style.height = `${height}px`;
+
+        el.innerHTML = `<div class="label">${info.label}</div><div class="sublabel">${row},${col}</div>`;
+        el.title = `${info.qmk} (0x${code.toString(16).toUpperCase().padStart(4, "0")}) — Matrix [${row}, ${col}]`;
+        el.addEventListener("click", () => {
+          selectedKey = { row, col, idx };
+          renderKeyboard();
+          updateInspector();
+        });
+        stage.appendChild(el);
+      });
+
+      stage.style.width = `${maxX}px`;
+      stage.style.height = `${maxY}px`;
+    }
+
+    function updateInspector() {
+      const infoEl = $("selInfo");
+      const hexInput = $("customHex");
+      const applyBtn = $("applyHexBtn");
+      const connected = Boolean(device && device.opened);
+
+      if (!selectedKey) {
+        infoEl.textContent = "Click a key on the keyboard above to inspect or remap it.";
+        hexInput.value = "";
+        hexInput.disabled = true;
+        applyBtn.disabled = true;
+        return;
+      }
+
+      const { row, col } = selectedKey;
+      const code = keymap[activeLayer]?.[row * MATRIX_COLS + col] ?? 0;
+      const info = formatKeycode(code);
+      const hex = `0x${code.toString(16).toUpperCase().padStart(4, "0")}`;
+      infoEl.innerHTML = `Selected: <strong>Layer ${activeLayer} [${row}, ${col}]</strong> &middot; Current: <strong>${info.qmk}</strong> (${hex})`;
+      hexInput.value = hex;
+      hexInput.disabled = !connected;
+      applyBtn.disabled = !connected;
+    }
+
+    function renderPicker() {
+      const grid = $("pickerGrid");
+      grid.innerHTML = "";
+      const q = $("searchInput").value.trim().toLowerCase();
+
+      const items = q
+        ? Object.values(KEYCODES).flat().filter(([, label, qmk]) =>
+            label.toLowerCase().includes(q) || qmk.toLowerCase().includes(q)
+          )
+        : KEYCODES[activeCategory] || [];
+
+      for (const [code, label, qmk] of items) {
+        const btn = document.createElement("button");
+        btn.className = "pick-key";
+        btn.innerHTML = `${label}<span>${qmk}</span>`;
+        btn.title = `${qmk} (0x${code.toString(16).toUpperCase().padStart(4, "0")})`;
+        btn.addEventListener("click", () => {
+          if (!selectedKey) {
+            log("Select a key on the keyboard first.", "warn");
+            return;
+          }
+          setKeycode(activeLayer, selectedKey.row, selectedKey.col, code);
+        });
+        grid.appendChild(btn);
+      }
+    }
+
+    // =========================================================================
+    // Event Listeners
+    // =========================================================================
+    $("connectBtn").addEventListener("click", connect);
+    $("disconnectBtn").addEventListener("click", disconnect);
+    $("backupBtn").addEventListener("click", backupJSON);
+    $("restoreInput").addEventListener("change", (e) => restoreJSON(e.target.files[0]));
+    $("reloadBtn").addEventListener("click", loadKeymapFromDevice);
+    $("resetBtn").addEventListener("click", resetDefaults);
+
+    $("applyHexBtn").addEventListener("click", () => {
+      if (!selectedKey) return;
+      const val = parseInt($("customHex").value.trim(), 16);
+      if (Number.isNaN(val) || val < 0 || val > 0xFFFF) {
+        log("Enter a valid 16-bit hex keycode (e.g. 0x0004).", "err");
+        return;
+      }
+      setKeycode(activeLayer, selectedKey.row, selectedKey.col, val);
+    });
+
+    $("layerTabs").addEventListener("click", (e) => {
+      const btn = e.target.closest(".layer-btn");
+      if (!btn) return;
+      activeLayer = Number(btn.dataset.layer);
+      document.querySelectorAll(".layer-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      renderKeyboard();
+      updateInspector();
+    });
+
+    $("catTabs").addEventListener("click", (e) => {
+      const btn = e.target.closest(".cat-btn");
+      if (!btn) return;
+      activeCategory = btn.dataset.cat;
+      document.querySelectorAll(".cat-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      $("searchInput").value = "";
+      renderPicker();
+    });
+
+    $("searchInput").addEventListener("input", renderPicker);
+
+    navigator.hid?.addEventListener("disconnect", (e) => {
+      if (device && e.device === device) {
+        log("Keyboard disconnected.", "warn");
+        disconnect();
+      }
+    });
+
+    renderKeyboard();
+    renderPicker();
+    log("Ready. Close other VIA tabs (like hub.epomaker.com), then click Connect.");
+  </script>
+</body>
+</html>
