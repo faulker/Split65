@@ -7,6 +7,7 @@
 #include "quantum.h"
 #include "bootloader.h"
 #include "serial_usart.h"
+#include "serial_protocol.h"
 #include "usb_util.h"
 #include "via.h"
 #ifdef WIRELESS_ENABLE
@@ -83,6 +84,17 @@ void usart_init(void) {
 
 }
 
+// Stop mode turns the split RX pin into a GPIO wake source and can leave the
+// USART peripheral stale. Put the pins and the driver back, and drop any
+// byte that the wake pulse left in the queue.
+void split_link_restore(void) {
+    SerialConfig cfg = SERIAL_USART_CONFIG;
+
+    usart_init();
+    sdStart(&SERIAL_USART_DRIVER, &cfg);
+    serial_transport_driver_clear();
+}
+
 void eeconfig_confinfo_update(uint32_t raw) {
 
     eeconfig_update_kb(raw);
@@ -100,6 +112,8 @@ typedef struct _slave_to_master_t {
 
 // body[3] of the 0x55 sync. Master decides; slave only applies it.
 static bool hs_backlight_off = false;
+// Set by the master over the split link. The slave does not enter Stop on its own.
+static volatile bool slave_sleep_req = false;
 
 uint32_t eeconfig_confinfo_read(void) {
 
@@ -302,11 +316,27 @@ void suspend_wakeup_init_kb(void) {
 
 bool lpwr_is_allow_timeout_hook(void) {
 
-    if (!is_keyboard_master() || wireless_get_current_devs() == DEVS_USB) {
-        return false;
+    if (is_keyboard_master()) {
+        return wireless_get_current_devs() != DEVS_USB;
     }
 
-    return true;
+    return slave_sleep_req;
+}
+
+void lpwr_presleep_hook(void) {
+    master_to_slave_t m2s = {0};
+    slave_to_master_t s2m = {0};
+
+    if (!is_keyboard_master()) {
+        return;
+    }
+
+    // Slave Stop entry is its own presleep plus stop delay, about 400ms.
+    // Wait that out so it is already armed before this half goes to sleep.
+    m2s.cmd = 0x56;
+    if (transaction_rpc_exec(USER_SYNC_MMS, sizeof(m2s), &m2s, sizeof(s2m), &s2m)) {
+        wait_ms(500);
+    }
 }
 
 void wireless_post_task(void) {
@@ -1708,6 +1738,8 @@ void hs_reset_settings(void) {
 }
 
 void lpwr_wakeup_hook(void) {
+    slave_sleep_req = false;
+    lpwr_set_timeout_manual(false);
     hs_backlight_set(false);
     hs_mode_scan(false, confinfo.devs, confinfo.last_btdevs);
 
@@ -1730,6 +1762,11 @@ void user_sync_mms_slave_handler(uint8_t in_buflen, const void* in_data, uint8_t
         case 0x55:  //sync multimode
             wireless_devs_change(m2s->body[0], m2s->body[1], false);
             hs_backlight_set(m2s->body[3] != 0);
+            s2m->resp = 0x00;
+        break;
+        case 0x56:  // master is about to enter Stop. Follow it.
+            slave_sleep_req = true;
+            lpwr_set_timeout_manual(true);
             s2m->resp = 0x00;
         break;
         case 0xDD:

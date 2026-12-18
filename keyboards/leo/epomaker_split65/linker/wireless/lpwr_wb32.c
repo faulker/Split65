@@ -107,6 +107,12 @@ void lpwr_exti_init(void) {
     palEnableLineEvent(UART_RX_PIN, PAL_EVENT_MODE_BOTH_EDGES);
 #endif
 
+    // Split link. The other half pulses its TX to wake this one. The wireless
+    // module UART above is a different pin and must not be used for this.
+    setPinInputHigh(SERIAL_USART_RX_PIN);
+    waitInputPinDelay();
+    palEnableLineEvent(SERIAL_USART_RX_PIN, PAL_EVENT_MODE_FALLING_EDGE);
+
     lpwr_exti_init_hook();
 
     /* IRQ subsystem initialization.*/

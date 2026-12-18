@@ -148,7 +148,17 @@ void lpwr_exti_init_hook(void) {
     palEnableLineEvent(HS_BAT_CABLE_PIN, PAL_EVENT_MODE_RISING_EDGE);
 }
 
+static volatile bool woke_from_peer = false;
+
+extern void split_link_restore(void);
+
 void palcallback_cb(uint8_t line) {
+    if (line == PAL_PAD(SERIAL_USART_RX_PIN)) {
+        woke_from_peer = true;
+        lpwr_set_sleep_wakeupcd(LPWR_WAKEUP_MATRIX);
+        return;
+    }
+
     switch (line) {
         case PAL_PAD(HS_BAT_CABLE_PIN): {
             lpwr_set_sleep_wakeupcd(LPWR_WAKEUP_CABLE);
@@ -171,6 +181,7 @@ void palcallback_cb(uint8_t line) {
 }
 
 void lpwr_stop_hook_pre(void) {
+    woke_from_peer = false;
 
     gpio_write_pin_low(LED_POWER_EN_PIN);
     gpio_write_pin_low(LED_POWER_EN2_PIN);
@@ -184,16 +195,36 @@ void lpwr_stop_hook_pre(void) {
 }
 
 void lpwr_stop_hook_post(void) {
+    bool back_to_stop = (lpwr_get_sleep_wakeupcd() == LPWR_WAKEUP_UART);
+
     if (lower_sleep) {
         switch (lpwr_get_sleep_wakeupcd()) {
             case LPWR_WAKEUP_USB:
             case LPWR_WAKEUP_CABLE: {
-                lower_sleep = false;
+                lower_sleep   = false;
+                back_to_stop  = false;
                 lpwr_set_state(LPWR_WAKEUP);
             } break;
             default: {
+                back_to_stop = true;
                 lpwr_set_state(LPWR_STOP);
             } break;
         }
     }
+
+    if (back_to_stop) {
+        return;
+    }
+
+    // The other half is still in Stop with its RX pin armed. A low pulse on
+    // our TX is the falling edge that wakes it. Skip this when that half
+    // already woke us, or the two sides ping-pong.
+    if (!woke_from_peer) {
+        setPinOutput(SERIAL_USART_TX_PIN);
+        writePinLow(SERIAL_USART_TX_PIN);
+        wait_us(200);
+        writePinHigh(SERIAL_USART_TX_PIN);
+    }
+
+    split_link_restore();
 }
