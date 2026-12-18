@@ -9,8 +9,8 @@
 #    include "uart.h"
 #endif
 
-static ioline_t row_pins[MATRIX_ROWS] = MATRIX_ROW_PINS;
-static ioline_t col_pins[MATRIX_COLS] = MATRIX_COL_PINS;
+static ioline_t row_pins[] = MATRIX_ROW_PINS;
+static ioline_t col_pins[] = MATRIX_COL_PINS;
 
 #if PAL_USE_CALLBACKS != TRUE
 #    error PAL_USE_CALLBACKS must be set to TRUE!
@@ -71,14 +71,14 @@ void lpwr_exti_init(void) {
 
 #if DIODE_DIRECTION == ROW2COL
     for (uint8_t i = 0; i < ARRAY_SIZE(col_pins); i++) {
-        if (col_pins[i] != NO_PIN) {
+        if (col_pins[i] != NO_PIN && col_pins[i] != PAL_NOLINE) {
             setPinOutputOpenDrain(col_pins[i]);
             writePinLow(col_pins[i]);
         }
     }
 
     for (uint8_t i = 0; i < ARRAY_SIZE(row_pins); i++) {
-        if (row_pins[i] != NO_PIN) {
+        if (row_pins[i] != NO_PIN && row_pins[i] != PAL_NOLINE) {
             setPinInputHigh(row_pins[i]);
             waitInputPinDelay();
             palEnableLineEvent(row_pins[i], PAL_EVENT_MODE_BOTH_EDGES);
@@ -86,14 +86,14 @@ void lpwr_exti_init(void) {
     }
 #elif DIODE_DIRECTION == COL2ROW
     for (uint8_t i = 0; i < ARRAY_SIZE(row_pins); i++) {
-        if (row_pins[i] != NO_PIN) {
+        if (row_pins[i] != NO_PIN && row_pins[i] != PAL_NOLINE) {
             setPinOutputOpenDrain(row_pins[i]);
             writePinLow(row_pins[i]);
         }
     }
 
     for (uint8_t i = 0; i < ARRAY_SIZE(col_pins); i++) {
-        if (col_pins[i] != NO_PIN) {
+        if (col_pins[i] != NO_PIN && col_pins[i] != PAL_NOLINE) {
             setPinInputHigh(col_pins[i]);
             waitInputPinDelay();
             palEnableLineEvent(col_pins[i], PAL_EVENT_MODE_BOTH_EDGES);
@@ -160,8 +160,8 @@ void wb32_stop_mode(void) {
     EXTI->PR = 0x7FFFF;
     for (uint8_t i = 0; i < 8; i++) {
         for (uint8_t j = 0; j < 32; j++) {
-            if (NVIC->ISPR[i] & (0x01UL < j)) {
-                NVIC->ICPR[i] = (0x01UL < j);
+            if (NVIC->ISPR[i] & (0x01UL << j)) {
+                NVIC->ICPR[i] = (0x01UL << j);
             }
         }
     }

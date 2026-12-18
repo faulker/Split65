@@ -203,12 +203,10 @@ void wireless_devs_change(uint8_t old_devs, uint8_t new_devs, bool reset) {
     last_matrix_activity_trigger();
 
     if (new_devs != DEVS_USB && old_devs == DEVS_USB) {
-        // If we are switching *back* to wireless, try a full re-init.
+        // If we are switching *back* to wireless, reset the message queue before sending the device command.
         md_init();
-    } else {
-        // Otherwise, do the normal thing.
-        md_devs_change(new_devs, reset);
     }
+    md_devs_change(new_devs, reset);
     wireless_devs_change_kb(old_devs, new_devs, reset);
     wireless_devs_change_user(old_devs, new_devs, reset);
 }

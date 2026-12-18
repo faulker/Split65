@@ -269,6 +269,14 @@ void lpwr_wakeup_cb(void) {
 #endif
     }
 
+    // Flush any stale UART packets from before Stop mode and force a fresh
+    // reconnect handshake with the wireless module.
+    md_init();
+    if (wireless_get_current_devs() != DEVS_USB) {
+        *md_getp_state()     = MD_STATE_DISCONNECTED;
+        *md_getp_indicator() = 0;
+    }
+
     suspend_wakeup_init();
     lpwr_wakeup_hook();
 

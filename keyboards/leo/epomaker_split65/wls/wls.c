@@ -99,11 +99,10 @@ bool hs_rgb_blink_hook() {
             } else {
                 if (timer_elapsed32(hs_rgb_blink_get_timer()) >= HS_LBACK_TIMEOUT) {
                     hs_rgb_blink_set_timer(timer_read32());
-                    md_send_devctrl(MD_SND_CMD_DEVCTRL_USB);
-                    wait_ms(200);
-                    //lpwr_set_timeout_manual(true);
+                    // Do not switch the radio to USB or force stop mode on disconnect timeout.
                 }
             }
+            break;
         case MD_STATE_CONNECTED:
             if (hs_rgb_blink_get_timer() == 0x00) {
                 hs_rgb_blink_set_timer(timer_read32());
@@ -113,6 +112,7 @@ bool hs_rgb_blink_hook() {
                     //lpwr_set_timeout_manual(true);
                 }
             }
+            break;
         default:
             break;
     }
@@ -173,7 +173,7 @@ void palcallback_cb(uint8_t line) {
 void lpwr_stop_hook_pre(void) {
 
     gpio_write_pin_low(LED_POWER_EN_PIN);
-    gpio_write_pin_low(A9);
+    gpio_write_pin_low(LED_POWER_EN2_PIN);
  
 
     if (lower_sleep) {
