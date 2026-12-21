@@ -9,8 +9,20 @@
 #    include "uart.h"
 #endif
 
-static ioline_t row_pins[] = MATRIX_ROW_PINS;
-static ioline_t col_pins[] = MATRIX_COL_PINS;
+static ioline_t row_pins_left[] = MATRIX_ROW_PINS;
+static ioline_t col_pins_left[] = MATRIX_COL_PINS;
+#ifdef MATRIX_ROW_PINS_RIGHT
+static ioline_t row_pins_right[] = MATRIX_ROW_PINS_RIGHT;
+#endif
+#ifdef MATRIX_COL_PINS_RIGHT
+static ioline_t col_pins_right[] = MATRIX_COL_PINS_RIGHT;
+#endif
+#ifdef MATRIX_ROW_PINS_RIGHT
+_Static_assert(ARRAY_SIZE(row_pins_right) == ARRAY_SIZE(row_pins_left), "left/right row pin counts differ");
+#endif
+#ifdef MATRIX_COL_PINS_RIGHT
+_Static_assert(ARRAY_SIZE(col_pins_right) == ARRAY_SIZE(col_pins_left), "left/right col pin counts differ");
+#endif
 
 #if PAL_USE_CALLBACKS != TRUE
 #    error PAL_USE_CALLBACKS must be set to TRUE!
@@ -66,18 +78,28 @@ void lpwr_exti_init_hook(void) __attribute__((weak));
 void lpwr_exti_init_hook(void) {}
 
 void lpwr_exti_init(void) {
+    // The right half wires its matrix to different pins. Arm the ones for the
+    // half this firmware is running on, or its keys can never wake it.
+    ioline_t *row_pins = row_pins_left;
+    ioline_t *col_pins = col_pins_left;
+#ifdef MATRIX_ROW_PINS_RIGHT
+    if (!is_keyboard_left()) row_pins = row_pins_right;
+#endif
+#ifdef MATRIX_COL_PINS_RIGHT
+    if (!is_keyboard_left()) col_pins = col_pins_right;
+#endif
 
     pal_events_init();
 
 #if DIODE_DIRECTION == ROW2COL
-    for (uint8_t i = 0; i < ARRAY_SIZE(col_pins); i++) {
+    for (uint8_t i = 0; i < ARRAY_SIZE(col_pins_left); i++) {
         if (col_pins[i] != NO_PIN && col_pins[i] != PAL_NOLINE) {
             setPinOutputOpenDrain(col_pins[i]);
             writePinLow(col_pins[i]);
         }
     }
 
-    for (uint8_t i = 0; i < ARRAY_SIZE(row_pins); i++) {
+    for (uint8_t i = 0; i < ARRAY_SIZE(row_pins_left); i++) {
         if (row_pins[i] != NO_PIN && row_pins[i] != PAL_NOLINE) {
             setPinInputHigh(row_pins[i]);
             waitInputPinDelay();
@@ -85,14 +107,14 @@ void lpwr_exti_init(void) {
         }
     }
 #elif DIODE_DIRECTION == COL2ROW
-    for (uint8_t i = 0; i < ARRAY_SIZE(row_pins); i++) {
+    for (uint8_t i = 0; i < ARRAY_SIZE(row_pins_left); i++) {
         if (row_pins[i] != NO_PIN && row_pins[i] != PAL_NOLINE) {
             setPinOutputOpenDrain(row_pins[i]);
             writePinLow(row_pins[i]);
         }
     }
 
-    for (uint8_t i = 0; i < ARRAY_SIZE(col_pins); i++) {
+    for (uint8_t i = 0; i < ARRAY_SIZE(col_pins_left); i++) {
         if (col_pins[i] != NO_PIN && col_pins[i] != PAL_NOLINE) {
             setPinInputHigh(col_pins[i]);
             waitInputPinDelay();
