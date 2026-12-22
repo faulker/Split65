@@ -57,7 +57,6 @@ void hs_reset_settings(void);
 void rgb_matrix_hs_indicator(void);
 void rgb_matrix_hs_indicator_set(uint8_t index, RGB rgb, uint32_t interval, uint8_t times);
 void rgb_matrix_hs_set_remain_time(uint8_t index, uint8_t remain_time);
-
 #define keymap_is_mac_system() ((get_highest_layer(default_layer_state) == _MBL) || (get_highest_layer(default_layer_state) == _MFL))
 #define keymap_is_base_layer() ((get_highest_layer(default_layer_state) == _BL) || (get_highest_layer(default_layer_state) == _FL))
 
@@ -95,6 +94,14 @@ void split_link_restore(void) {
     serial_transport_driver_clear();
 }
 
+void master_sync_mms_slave(uint8_t last_mode, uint8_t now_mode, uint8_t reset);
+// Called right after the master wakes so the right half leaves light sleep as soon as possible.
+void master_resync_slave(void) {
+    if (is_keyboard_master()) {
+        master_sync_mms_slave(wireless_get_current_devs(), wireless_get_current_devs(), *md_getp_bat());
+    }
+}
+
 void eeconfig_confinfo_update(uint32_t raw) {
 
     eeconfig_update_kb(raw);
@@ -112,8 +119,11 @@ typedef struct _slave_to_master_t {
 
 // body[3] of the 0x55 sync. Master decides; slave only applies it.
 static bool hs_backlight_off = false;
-// Set by the master over the split link. The slave does not enter Stop on its own.
-static volatile bool slave_sleep_req = false;
+// Right half "light sleep", set by the master over the split link: backlight off, but it keeps
+// scanning and answering the split link. The right half never enters Stop (its Stop wake was unreliable).
+static volatile bool slave_light_sleep = false;
+// When the left half last talked to us. The wake pulse is only sent once it has been silent for a while.
+static volatile uint32_t last_master_rpc = 0;
 
 uint32_t eeconfig_confinfo_read(void) {
 
@@ -320,7 +330,8 @@ bool lpwr_is_allow_timeout_hook(void) {
         return wireless_get_current_devs() != DEVS_USB;
     }
 
-    return slave_sleep_req;
+    // The right half never enters Stop: its Stop wake was unreliable. It only blanks its backlight.
+    return false;
 }
 
 void lpwr_presleep_hook(void) {
@@ -331,12 +342,9 @@ void lpwr_presleep_hook(void) {
         return;
     }
 
-    // Slave Stop entry is its own presleep plus stop delay, about 400ms.
-    // Wait that out so it is already armed before this half goes to sleep.
+    // Tell the right half to blank its backlight and enter light sleep.
     m2s.cmd = 0x56;
-    if (transaction_rpc_exec(USER_SYNC_MMS, sizeof(m2s), &m2s, sizeof(s2m), &s2m)) {
-        wait_ms(500);
-    }
+    transaction_rpc_exec(USER_SYNC_MMS, sizeof(m2s), &m2s, sizeof(s2m), &s2m);
 }
 
 void wireless_post_task(void) {
@@ -1299,6 +1307,24 @@ bool via_command_kb(uint8_t *data, uint8_t length) {
 // bootloader and does not use this path.
 void matrix_slave_scan_kb(void) {
     static uint32_t held_at = 0;
+    static uint32_t last_wake_pulse = 0;
+
+    // Light sleep: a key on this half pulses the split TX line, which is the falling edge the
+    // sleeping left half listens for on its RX pin.
+    if (slave_light_sleep && timer_elapsed32(last_wake_pulse) > 1000 && timer_elapsed32(last_master_rpc) > 3000) {
+        bool any_key = false;
+        for (uint8_t r = MATRIX_ROWS / 2; r < MATRIX_ROWS; r++) {
+            if (matrix_get_row(r)) any_key = true;
+        }
+        if (any_key) {
+            last_wake_pulse = timer_read32();
+            setPinOutput(SERIAL_USART_TX_PIN);
+            writePinLow(SERIAL_USART_TX_PIN);
+            wait_us(200);
+            writePinHigh(SERIAL_USART_TX_PIN);
+            usart_init();
+        }
+    }
 
     if (usb_connected_state() && matrix_is_on(10, 1) && matrix_is_on(11, 4)) {
         if (!held_at) {
@@ -1738,7 +1764,8 @@ void hs_reset_settings(void) {
 }
 
 void lpwr_wakeup_hook(void) {
-    slave_sleep_req = false;
+    // Bring the right half out of light sleep (the periodic sync would also, but only every 2s).
+    master_resync_slave();
     lpwr_set_timeout_manual(false);
     hs_backlight_set(false);
     hs_mode_scan(false, confinfo.devs, confinfo.last_btdevs);
@@ -1760,13 +1787,16 @@ void user_sync_mms_slave_handler(uint8_t in_buflen, const void* in_data, uint8_t
     switch(m2s->cmd)
     {
         case 0x55:  //sync multimode
+            last_master_rpc   = timer_read32();
+            slave_light_sleep = false;
             wireless_devs_change(m2s->body[0], m2s->body[1], false);
             hs_backlight_set(m2s->body[3] != 0);
             s2m->resp = 0x00;
         break;
-        case 0x56:  // master is about to enter Stop. Follow it.
-            slave_sleep_req = true;
-            lpwr_set_timeout_manual(true);
+        case 0x56:  // master is about to enter Stop. Blank the backlight and keep awake.
+            last_master_rpc   = timer_read32();
+            slave_light_sleep = true;
+            hs_backlight_set(true);
             s2m->resp = 0x00;
         break;
         case 0xDD:
