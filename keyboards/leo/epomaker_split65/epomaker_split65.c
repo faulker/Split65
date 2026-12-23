@@ -121,6 +121,7 @@ typedef struct _slave_to_master_t {
 static bool hs_backlight_off = false;
 // Right half "light sleep", set by the master over the split link: backlight off, but it keeps
 // scanning and answering the split link. The right half never enters Stop (its Stop wake was unreliable).
+static void wake_reconnect_task(void);
 static volatile bool slave_light_sleep = false;
 // When the left half last talked to us. The wake pulse is only sent once it has been silent for a while.
 static volatile uint32_t last_master_rpc = 0;
@@ -1364,6 +1365,7 @@ void housekeeping_task_user(void) { // loop
     }
 
     if (is_keyboard_master()) {
+        wake_reconnect_task();
         bool want_off = (rgb_matrix_get_val() != 0) && (last_input_activity_elapsed() >= HS_BACKLIGHT_TIMEOUT);
         if (want_off != hs_backlight_off) {
             hs_backlight_set(want_off);
@@ -1763,7 +1765,41 @@ void hs_reset_settings(void) {
     keyboard_post_init_kb();
 }
 
+// After a wake the firmware forces its module state to "disconnected" and re-sends the Bluetooth
+// command. If the module already considers itself connected it may not answer, and every key is then
+// dropped (the firmware only sends keys while the module reports connected). Flipping the mode slider
+// fixes that because it sends the module a USB command and then the Bluetooth command, which makes it
+// reconnect. Do the same here when the module still has not reported "connected" some time after wake.
+#define WAKE_RECONNECT_FIRST_MS 8000
+#define WAKE_RECONNECT_RETRY_MS 10000
+#define WAKE_RECONNECT_TRIES    3
+static uint32_t wake_reconnect_t     = 0;
+static uint32_t wake_reconnect_wait  = WAKE_RECONNECT_FIRST_MS;
+static uint8_t  wake_reconnect_tries = 0;
+
+static void wake_reconnect_task(void) {
+    if (!wake_reconnect_tries || timer_elapsed32(wake_reconnect_t) < wake_reconnect_wait) {
+        return;
+    }
+    wake_reconnect_t = timer_read32();
+
+    if (wireless_get_current_devs() == DEVS_USB || *md_getp_state() != MD_STATE_DISCONNECTED) {
+        wake_reconnect_tries = 0; // on USB, connected, or pairing: nothing to fix
+        return;
+    }
+
+    wake_reconnect_tries--;
+    wake_reconnect_wait = WAKE_RECONNECT_RETRY_MS;
+    md_send_devctrl(MD_SND_CMD_DEVCTRL_USB);
+    md_devs_change(wireless_get_current_devs(), false);
+}
+
 void lpwr_wakeup_hook(void) {
+    if (is_keyboard_master()) {
+        wake_reconnect_t     = timer_read32();
+        wake_reconnect_wait  = WAKE_RECONNECT_FIRST_MS;
+        wake_reconnect_tries = WAKE_RECONNECT_TRIES;
+    }
     // Bring the right half out of light sleep (the periodic sync would also, but only every 2s).
     master_resync_slave();
     lpwr_set_timeout_manual(false);
